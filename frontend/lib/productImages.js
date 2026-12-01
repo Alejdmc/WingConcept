@@ -17,6 +17,14 @@ export function resolveProductImage(product, fallback) {
   const listing = extra.listing || {}
   const slug = product?.slug
 
+  // La imagen de tarjeta subida en el admin (listing.image) siempre manda
+  // (subida a Storage = elegida a propósito; los filtros de renders viejos solo aplican a rutas locales)
+  const cmsImage = typeof listing.image === 'string' ? listing.image.trim() : ''
+  const isUpload = /^https?:\/\//i.test(cmsImage)
+  if (cmsImage && (isUpload || (!isLegacyNomadicImage(cmsImage) && !isLegacyVanguardImage(cmsImage)))) {
+    return cmsImage
+  }
+
   if (slug === 'vanguard-v8') {
     return VANGUARD_LISTING_IMAGE
   }

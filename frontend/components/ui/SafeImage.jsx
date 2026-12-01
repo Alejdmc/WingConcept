@@ -14,7 +14,9 @@ function normalizeSrc(src) {
   if (typeof src !== 'string' || !src.trim()) return null
   const trimmed = src.trim()
   const pathOnly = trimmed.split('?')[0]
-  if (isLegacyNomadicImage(pathOnly) || isLegacyVanguardImage(pathOnly)) return null
+  // Renders viejos solo existen como rutas locales; lo subido desde el admin (http) se respeta
+  const isRemote = /^https?:\/\//i.test(pathOnly)
+  if (!isRemote && (isLegacyNomadicImage(pathOnly) || isLegacyVanguardImage(pathOnly))) return null
   if (pathOnly.startsWith('/images/') && PENDING_LOCAL_IMAGES.has(pathOnly)) return null
   return trimmed
 }

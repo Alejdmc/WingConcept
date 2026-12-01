@@ -5,7 +5,8 @@ import { Save, ExternalLink, Eye, EyeOff } from 'lucide-react'
 import { api } from '@/lib/api'
 import { PARATRIKE_HREFS } from '@/lib/cmsLabels'
 import { resolveProductSlug } from '@/lib/productSlugs'
-import { pickNomadicImage, NOMADIC_HERO_IMAGE } from '@/lib/nomadicContent'
+import { NOMADIC_HERO_IMAGE } from '@/lib/nomadicContent'
+import { resolveProductImage } from '@/lib/productImages'
 import ImageUploadField from '@/components/admin/ImageUploadField'
 
 function emptyListing() {
@@ -37,9 +38,8 @@ function fromProduct(p) {
       tagline: listing.tagline || '',
       description: listing.description || p.descripcion_corta || '',
       featuresText: (listing.features || []).join('\n'),
-      image: p.slug === 'nomadic-trike'
-        ? pickNomadicImage([listing.image, ...(p.imagenes || [])].filter(Boolean), NOMADIC_HERO_IMAGE)
-        : (listing.image || p.imagenes?.[0] || ''),
+      // Mostrar la imagen guardada; resolveProductImage da la misma que ve el público
+      image: resolveProductImage(p, p.slug === 'nomadic-trike' ? NOMADIC_HERO_IMAGE : p.imagenes?.[0] || ''),
       cta_label: listing.cta_label || '',
       compareDescription: compare.description || '',
       compareBulletsText: (compare.bullets || []).join('\n'),

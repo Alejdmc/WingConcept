@@ -39,8 +39,10 @@ export const NOMADIC_GALLERY = [2, 3, 4, 5, 6].map((n) => ({
 
 export const NOMADIC_HERO_IMAGE = NOMADIC_GALLERY[0].src
 
-export function pickNomadicImage(_urls = [], fallback = NOMADIC_HERO_IMAGE) {
-  return NOMADIC_HERO_IMAGE || fallback
+/** Primera imagen válida (sin renders viejos); si no hay, el fallback. */
+export function pickNomadicImage(urls = [], fallback = NOMADIC_HERO_IMAGE) {
+  const valid = (urls || []).find((url) => url && typeof url === 'string' && !isLegacyNomadicImage(url))
+  return valid || fallback
 }
 
 export const NOMADIC_CHASSIS_SUMMARY = {
