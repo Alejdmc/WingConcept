@@ -180,6 +180,8 @@ export function useApplyConfigDefaults(defaultSelections, loading, apply) {
 }
 
 function resolveOptionImage(cmsImage, fallbackImage, conventionPath) {
+  // Imagen subida desde el admin (Storage) manda
+  if (typeof cmsImage === 'string' && /^https?:\/\//i.test(cmsImage.trim())) return cmsImage.trim()
   const pick = (src) => (typeof src === 'string' && src.startsWith('/images/') ? src.trim() : null)
   return pick(fallbackImage) || pick(cmsImage) || pick(conventionPath) || fallbackImage || cmsImage || null
 }

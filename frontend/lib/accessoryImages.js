@@ -108,6 +108,11 @@ export function resolveAccessoryGallery(id, options = {}) {
     return explicit.slice(0, MAX_OPTION_IMAGES)
   }
 
+  // Foto subida desde el admin (Storage): manda aunque sea una sola
+  if (explicit?.length === 1 && /^https?:\/\//i.test(explicit[0])) {
+    return explicit
+  }
+
   // Catalog triplet from OPTION_GALLERY_BY_ID — beats a single DB thumbnail
   if (staticPaths.length >= 2) {
     return staticPaths.slice(0, MAX_OPTION_IMAGES)

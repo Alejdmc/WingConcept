@@ -13,6 +13,7 @@ import {
   VANGUARD_HERO_IMAGE,
 } from '@/lib/vanguardContent'
 import { mergeEngineList, mergeFeatureList } from '@/lib/contentUtils'
+import { resolveVanguardHero } from '@/lib/productImages'
 
 const ICON_MAP = { Zap, Shield, Gauge, Package, Truck, Fuel, Backpack, Wind, Feather, Users, Link: Link2, Settings }
 
@@ -107,7 +108,7 @@ export default function ParatrikePage() {
         description: p.descripcion || prev.description,
         tagline: extra.tagline || prev.tagline,
         philosophy: extra.philosophy || prev.philosophy,
-        image: VANGUARD_HERO_IMAGE,
+        image: resolveVanguardHero(extra),
         features: mergeFeatureList(extra.features, prev.features).map((f) => ({
           ...f,
           icon: ICON_MAP[f.icon] || Package,

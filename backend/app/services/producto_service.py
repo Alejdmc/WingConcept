@@ -384,6 +384,9 @@ class ProductoService:
         for key, value in data.model_dump(exclude_unset=True).items():
             if value is None and key in NO_NULOS_VARIANTE:
                 continue
+            if key == "atributos" and isinstance(value, dict):
+                # Combinar: el admin manda solo algunas claves (p. ej. compatible_with) y no debe borrar el resto
+                value = {**(variante.atributos or {}), **value}
             setattr(variante, key, value)
 
         await db.commit()

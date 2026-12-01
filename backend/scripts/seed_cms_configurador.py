@@ -335,48 +335,32 @@ async def _upsert_opciones(
     if not await _producto_exists(db, producto_id):
         print(f"  ⚠ Producto {producto_id} no encontrado — omitiendo opciones del configurador")
         return
-    for grupo in prune_groups:
-        keep = [slug for g, slug, *_ in rows if g == grupo]
-        result = await db.execute(
-            select(ConfiguradorOpcion).where(
-                ConfiguradorOpcion.producto_id == producto_id,
-                ConfiguradorOpcion.grupo == grupo,
-                ConfiguradorOpcion.slug.not_in(keep),
-                ConfiguradorOpcion.activo.is_(True),
-            )
-        )
-        for op in result.scalars().all():
-            op.activo = False
+    # Solo inserta opciones nuevas. Las existentes (nombre, precio, imagen, galería, orden,
+    # visibilidad) las administra el cliente en /admin/configurador y no se pisan en cada deploy.
+    # prune_groups se mantiene por compatibilidad pero ya no desactiva nada.
+    del prune_groups
     for i, (grupo, slug, nombre, desc, precio, imagen, extra) in enumerate(rows):
         result = await db.execute(
-            select(ConfiguradorOpcion).where(
+            select(ConfiguradorOpcion.id).where(
                 ConfiguradorOpcion.producto_id == producto_id,
                 ConfiguradorOpcion.grupo == grupo,
                 ConfiguradorOpcion.slug == slug,
             )
         )
-        op = result.scalar_one_or_none()
-        if op:
-            op.nombre = nombre
-            op.descripcion = desc
-            op.precio = float(precio)
-            op.imagen = imagen
-            op.extra = extra or None
-            op.orden = start_orden + i
-            op.activo = True
-        else:
-            db.add(ConfiguradorOpcion(
-                producto_id=producto_id,
-                grupo=grupo,
-                slug=slug,
-                nombre=nombre,
-                descripcion=desc,
-                precio=float(precio),
-                imagen=imagen,
-                extra=extra or None,
-                orden=start_orden + i,
-                activo=True,
-            ))
+        if result.scalar_one_or_none():
+            continue
+        db.add(ConfiguradorOpcion(
+            producto_id=producto_id,
+            grupo=grupo,
+            slug=slug,
+            nombre=nombre,
+            descripcion=desc,
+            precio=float(precio),
+            imagen=imagen,
+            extra=extra or None,
+            orden=start_orden + i,
+            activo=True,
+        ))
 
 
 async def _seed_opciones(db: AsyncSession, producto_id: uuid.UUID, rows: list, start_orden: int = 0) -> None:
@@ -428,9 +412,10 @@ async def seed_cms_data(db: AsyncSession) -> None:
                 if key in contenido and not merged.get(key):
                     merged[key] = contenido[key]
             if pid == NOMADIC_ID:
-                merged["gallery"] = contenido["gallery"]
-                listing = {**(merged.get("listing") or {}), **contenido["listing"]}
-                merged["listing"] = listing
+                # Lo guardado en el admin manda; el seed solo completa lo que falte
+                if not merged.get("gallery"):
+                    merged["gallery"] = contenido["gallery"]
+                merged["listing"] = {**contenido["listing"], **(merged.get("listing") or {})}
                 if not existing.get("features"):
                     merged.update({k: v for k, v in contenido.items() if k not in merged or not merged.get(k)})
                 legacy = {"/images/nomadic/1.jpg", "/images/nomadic1.png", "/images/paramotor_trike_ejemplo.PNG"}

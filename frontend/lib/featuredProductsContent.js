@@ -7,6 +7,7 @@ import {
   DISRUPTOR_PARAMOTOR_HERO,
 } from './disruptorParamotorContent'
 import { PARAMOTOR_HREFS, PARATRIKE_HREFS } from './cmsLabels'
+import { resolveProductImage } from './productImages'
 
 export const FEATURED_EXCLUDED_SLUGS = ['i-pro', 'disruptor-trike', 'paramotor-trike', 'disruptor']
 
@@ -47,7 +48,19 @@ export const FEATURED_CATALOG = {
 }
 
 export function buildFeaturedProduct(apiProduct, catalogEntry) {
-  const base = catalogEntry || FEATURED_CATALOG[apiProduct?.slug]
+  const slug = apiProduct?.slug
+  // Productos destacados en el admin que no están en el catálogo fijo: tarjeta genérica
+  const href = PARATRIKE_HREFS[slug] || PARAMOTOR_HREFS[slug]
+  const base = catalogEntry || FEATURED_CATALOG[slug] || (apiProduct && href ? {
+    slug,
+    name: apiProduct.nombre,
+    image: apiProduct.imagenes?.[0] || null,
+    price: null,
+    desc: apiProduct.contenido_extra?.listing?.description || apiProduct.descripcion_corta || '',
+    specs: '',
+    badge: null,
+    href,
+  } : null)
   if (!base) return null
 
   let price = base.price
@@ -64,11 +77,8 @@ export function buildFeaturedProduct(apiProduct, catalogEntry) {
     id: apiProduct?.id || base.slug,
     slug: base.slug,
     name: apiProduct?.nombre || apiProduct?.name || base.name,
-    image: base.slug === 'vanguard-v8'
-      ? VANGUARD_LISTING_IMAGE
-      : base.slug === 'nomadic-trike'
-        ? NOMADIC_HERO_IMAGE
-        : base.image,
+    // La imagen de tarjeta subida en el admin manda; si no hay, la del catálogo
+    image: apiProduct ? resolveProductImage(apiProduct, base.image) : base.image,
     price,
     desc: base.desc,
     specs: base.specs,
@@ -77,18 +87,22 @@ export function buildFeaturedProduct(apiProduct, catalogEntry) {
   }
 }
 
+/**
+ * Tarjetas del home. Con datos de la API se muestran solo los productos marcados como
+ * destacados en el admin (quitar "destacado" los saca del home). Sin API: catálogo fijo.
+ */
 export function mergeFeaturedProducts(apiItems = []) {
-  const allowed = apiItems.filter((p) => !FEATURED_EXCLUDED_SLUGS.includes(p.slug))
-  const bySlug = new Map()
-
-  for (const slug of FEATURED_ORDER) {
-    bySlug.set(slug, buildFeaturedProduct(null, FEATURED_CATALOG[slug]))
+  if (!apiItems.length) {
+    return FEATURED_ORDER.map((slug) => buildFeaturedProduct(null, FEATURED_CATALOG[slug])).filter(Boolean)
   }
-
-  for (const p of allowed) {
-    const built = buildFeaturedProduct(p, FEATURED_CATALOG[p.slug])
-    if (built) bySlug.set(p.slug, built)
+  const rank = (slug) => {
+    const i = FEATURED_ORDER.indexOf(slug)
+    return i === -1 ? FEATURED_ORDER.length : i
   }
-
-  return FEATURED_ORDER.map((slug) => bySlug.get(slug)).filter(Boolean)
+  return apiItems
+    .filter((p) => p.activo !== false && !FEATURED_EXCLUDED_SLUGS.includes(p.slug))
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => rank(a.p.slug) - rank(b.p.slug) || a.i - b.i)
+    .map(({ p }) => buildFeaturedProduct(p, FEATURED_CATALOG[p.slug]))
+    .filter(Boolean)
 }

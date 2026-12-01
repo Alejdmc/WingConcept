@@ -14,6 +14,7 @@ import {
   DISRUPTOR_PARAMOTOR_HERO,
 } from '@/lib/disruptorParamotorContent'
 import { mergeCompare, pickText } from '@/lib/contentUtils'
+import { resolveProductImage } from '@/lib/productImages'
 
 const FALLBACK_PARAMOTORS = [
   {

@@ -97,36 +97,9 @@ def _find_variante_id(cur, sku: str, vid: str) -> Optional[str]:
 def _upsert_producto(cur, pid, nombre, slug, descripcion, descripcion_corta, categoria, subcategoria, imagenes, orden, destacado=True):
     existing_id = _find_producto_id(cur, slug, pid)
 
+    # Solo inserta si no existe: lo editado en el admin (nombre, textos, fotos, destacado,
+    # orden, visibilidad) no se pisa en cada deploy.
     if existing_id:
-        cur.execute(
-            """
-            UPDATE productos SET
-                slug = %s,
-                nombre = %s,
-                descripcion = %s,
-                descripcion_corta = %s,
-                categoria = %s,
-                subcategoria = %s,
-                imagenes = %s,
-                activo = true,
-                destacado = %s,
-                orden_display = %s,
-                updated_at = NOW()
-            WHERE id = %s::uuid
-            """,
-            (
-                slug,
-                nombre,
-                descripcion,
-                descripcion_corta,
-                categoria,
-                subcategoria,
-                imagenes,
-                destacado,
-                orden,
-                existing_id,
-            ),
-        )
         return existing_id
 
     cur.execute(
@@ -143,22 +116,8 @@ def _upsert_variante(cur, vid, producto_id, nombre, sku, precio, stock, atributo
     attrs = atributos if isinstance(atributos, str) else json.dumps(atributos or {})
     existing_id = _find_variante_id(cur, sku, vid)
 
+    # Solo inserta si no existe: precio, stock y atributos editados en el admin se respetan.
     if existing_id:
-        cur.execute(
-            """
-            UPDATE variantes SET
-                producto_id = %s::uuid,
-                nombre = %s,
-                precio = %s,
-                stock = %s,
-                atributos = %s::jsonb,
-                activo = true,
-                es_principal = %s,
-                updated_at = NOW()
-            WHERE id = %s::uuid
-            """,
-            (producto_id, nombre, precio, stock, attrs, es_principal, existing_id),
-        )
         return
 
     cur.execute(
@@ -182,11 +141,7 @@ def main() -> None:
     )
     cur = conn.cursor()
 
-    # Desactivar productos que aún no están en catálogo
-    cur.execute("UPDATE productos SET activo = false, destacado = false WHERE slug = 'paramotor-trike'")
-    cur.execute("UPDATE productos SET activo = false, destacado = false WHERE slug = 'disruptor'")
-    cur.execute("UPDATE productos SET activo = false, destacado = false WHERE slug = 'i-pro'")
-    cur.execute("UPDATE productos SET destacado = false WHERE slug = 'disruptor-trike'")
+    # Visibilidad y destacados se administran en el panel: el seed no los cambia.
 
     # ── Paramotors ────────────────────────────────────────────────────
     disruptor_pm_id = _upsert_producto(

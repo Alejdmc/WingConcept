@@ -75,8 +75,8 @@ export function filterVanguardImages(urls = []) {
   return (urls || []).filter((url) => url && !isLegacyVanguardImage(url))
 }
 
-export function pickVanguardImage(_urls = [], fallback = VANGUARD_HERO_IMAGE) {
-  return VANGUARD_HERO_IMAGE || fallback
+export function pickVanguardImage(urls = [], fallback = VANGUARD_HERO_IMAGE) {
+  return filterVanguardImages(urls)[0] || fallback
 }
 
 /** Gallery grid — foto 3 primero (cara del producto), resto sin cambiar orden relativo. */

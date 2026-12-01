@@ -5,6 +5,7 @@ import {
   pickNomadicImage,
 } from './nomadicContent'
 import {
+  VANGUARD_GALLERY_URLS,
   VANGUARD_HERO_IMAGE,
   VANGUARD_LISTING_IMAGE,
   VANGUARD_PRODUCT_GALLERY,
@@ -56,12 +57,36 @@ export function resolveProductImage(product, fallback) {
   return fallback || null
 }
 
-/** Single configurador photo — CMS gallery URLs are ignored on the product page. */
-export function resolveVanguardGallery(_extra) {
-  return VANGUARD_PRODUCT_GALLERY
+/** URLs válidas de la galería del admin: subidas (http) siempre; rutas locales sin renders viejos. */
+function validGalleryUrls(urls) {
+  return (Array.isArray(urls) ? urls : [])
+    .filter((u) => typeof u === 'string' && u.trim())
+    .map((u) => u.trim())
+    .filter((u) => /^https?:\/\//i.test(u) || (!isLegacyNomadicImage(u) && !isLegacyVanguardImage(u)))
 }
 
-/** Always use on-disk trike photos 2–6; CMS may still list the old paramotor render. */
-export function resolveNomadicGallery(_extra) {
-  return NOMADIC_GALLERY
+function sameList(a, b) {
+  return a.length === b.length && a.every((u, i) => u === b[i])
+}
+
+/**
+ * Foto principal del Vanguard: la del configurador mientras la galería del admin sea la de fábrica;
+ * si el admin la cambia, se usa su primera foto.
+ */
+export function resolveVanguardHero(extra) {
+  const urls = validGalleryUrls(extra?.gallery)
+  if (!urls.length || sameList(urls, VANGUARD_GALLERY_URLS)) return VANGUARD_HERO_IMAGE
+  return urls[0]
+}
+
+export function resolveVanguardGallery(extra) {
+  const hero = resolveVanguardHero(extra)
+  return hero === VANGUARD_HERO_IMAGE ? VANGUARD_PRODUCT_GALLERY : [{ src: hero, alt: 'Vanguard V8.0' }]
+}
+
+/** Galería del Nomadic editada en el admin; si está vacía, las fotos 2–6 de fábrica. */
+export function resolveNomadicGallery(extra) {
+  const urls = validGalleryUrls(extra?.gallery)
+  if (!urls.length) return NOMADIC_GALLERY
+  return urls.map((src, i) => ({ src, alt: `Nomadic Trike ${i + 1}` }))
 }

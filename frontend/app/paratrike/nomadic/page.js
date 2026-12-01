@@ -91,7 +91,7 @@ export default function NomadicPage() {
         year: extra.year || prev.year,
         brand: extra.brand || prev.brand,
         basePrice: NOMADIC_BASE_PRICE,
-        image: NOMADIC_HERO_IMAGE,
+        image: resolveNomadicGallery(extra)[0]?.src || NOMADIC_HERO_IMAGE,
         features: mergeFeatureList(extra.features, prev.features).map((f) => ({
           ...f,
           icon: ICON_MAP[f.icon] || Package,

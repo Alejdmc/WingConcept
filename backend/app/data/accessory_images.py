@@ -127,6 +127,11 @@ def resolve_accessory_image(
 ) -> Optional[str]:
     key = normalize_accessory_slug(slug)
 
+    # Imagen subida desde el admin (Storage) manda sobre las fijas del catálogo
+    cms_upload = (cms_image or "").strip()
+    if cms_upload.lower().startswith(("http://", "https://")) and not _is_generic_image(cms_upload):
+        return cms_upload
+
     if key in ("instrument-kit", "electrical-kit"):
         if producto_id == NOMADIC_PRODUCT_ID:
             return "/images/parts/instrument-kit-nomadic.png"
