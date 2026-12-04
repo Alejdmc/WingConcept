@@ -103,6 +103,7 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     FROM_EMAIL: str = "noreply@wingconcept.com"
     FROM_NAME: str = "WingConcept"
+    COMPANY_ADDRESS: str = ""  # Dirección postal al pie de los correos de promociones (ley CAN-SPAM)
     CONTACT_EMAIL: str = ""  # Copia opcional de contacto / cotizaciones / eventos
     LEADS_EMAIL: str = "andres@wingconcept.com"  # Destino de contacto, cotizaciones y registro a eventos
     ADMIN_ORDER_EMAIL: str = "andres@wingconcept.com"  # Aviso de nueva compra pagada

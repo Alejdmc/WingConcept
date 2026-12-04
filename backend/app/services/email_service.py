@@ -41,7 +41,7 @@ class EmailService:
     def _logo_url(self) -> str:
         return f"{settings.FRONTEND_URL.rstrip('/')}/images/logo.png"
 
-    def _wrap(self, body_html: str, preheader: str = "") -> str:
+    def _wrap(self, body_html: str, preheader: str = "", footer_html: Optional[str] = None) -> str:
         """Envuelve el contenido de un email en el layout de marca WingConcept."""
         return f"""\
 <!DOCTYPE html>
@@ -71,7 +71,7 @@ class EmailService:
             <td style="padding:20px 36px 32px;border-top:1px solid {_BORDER};">
               <p style="margin:0;color:{_INK2};font-size:12px;line-height:1.6;">
                 &copy; {settings.FROM_NAME} &mdash; Paramotors, paratrikes &amp; adventure gear.<br>
-                This is an automated message, please do not reply to this email.
+                {footer_html if footer_html is not None else "This is an automated message, please do not reply to this email."}
               </p>
             </td>
           </tr>
@@ -402,6 +402,101 @@ class EmailService:
             "subject": "You have a discount coupon — WingConcept",
             "html": self._wrap(body, preheader=f"Use code {codigo} on your next order."),
         }, "cupon_descuento", email)
+
+    def _promocion_html(
+        self,
+        *,
+        nombre: str,
+        titulo: Optional[str],
+        mensaje: str,
+        boton_texto: Optional[str],
+        boton_url: Optional[str],
+        imagen_url: Optional[str],
+        baja_url: str,
+    ) -> str:
+        """Correo de promoción. Todo el texto del admin se escapa (no se acepta HTML)."""
+        from html import escape
+
+        parrafos = [p.strip() for p in mensaje.replace("\r\n", "\n").split("\n\n") if p.strip()]
+        cuerpo = "".join(
+            f'<p style="margin:0 0 14px;">{escape(p).replace(chr(10), "<br>")}</p>' for p in parrafos
+        )
+        imagen = (
+            f'<img src="{escape(imagen_url, quote=True)}" alt="" width="448" '
+            f'style="display:block;width:100%;max-width:448px;height:auto;border-radius:8px;margin:0 0 20px;">'
+            if imagen_url else ""
+        )
+        boton = (
+            self._button(escape(boton_url, quote=True), escape(boton_texto))
+            if boton_texto and boton_url else ""
+        )
+        saludo = f'<p style="margin:0 0 14px;">Hi {escape(nombre)},</p>' if nombre else ""
+        body = f"""
+        {imagen}
+        {self._heading(escape(titulo)) if titulo else ""}
+        {saludo}
+        {cuerpo}
+        {boton}
+        """
+        direccion = escape(settings.COMPANY_ADDRESS) + "<br>" if settings.COMPANY_ADDRESS else ""
+        footer = (
+            f"{direccion}You receive this email because you have an account at WingConcept.<br>"
+            f'<a href="{escape(baja_url, quote=True)}" style="color:{_INK2};text-decoration:underline;">'
+            "Unsubscribe from promotional emails</a>"
+        )
+        return self._wrap(body, preheader=escape(titulo or mensaje[:90]), footer_html=footer)
+
+    def enviar_promocion_lote(
+        self,
+        destinatarios: list[dict],
+        *,
+        asunto: str,
+        titulo: Optional[str],
+        mensaje: str,
+        boton_texto: Optional[str] = None,
+        boton_url: Optional[str] = None,
+        imagen_url: Optional[str] = None,
+    ) -> tuple[int, int]:
+        """Envía la promoción por lotes de 100 (API batch de Resend).
+
+        destinatarios: [{"email", "nombre", "baja_url"}]. Devuelve (enviados, fallidos).
+        """
+        import time
+
+        if not self._puede_enviar():
+            return 0, len(destinatarios)
+
+        enviados = fallidos = 0
+        for inicio in range(0, len(destinatarios), 100):
+            lote = destinatarios[inicio:inicio + 100]
+            payloads = [
+                {
+                    "from": self._from_address(),
+                    "to": [d["email"]],
+                    "subject": asunto,
+                    "html": self._promocion_html(
+                        nombre=d.get("nombre") or "",
+                        titulo=titulo,
+                        mensaje=mensaje,
+                        boton_texto=boton_texto,
+                        boton_url=boton_url,
+                        imagen_url=imagen_url,
+                        baja_url=d["baja_url"],
+                    ),
+                    "headers": {"List-Unsubscribe": f"<{d['baja_url']}>"},
+                }
+                for d in lote
+            ]
+            try:
+                resend.Batch.send(payloads)
+                enviados += len(lote)
+            except Exception as e:
+                fallidos += len(lote)
+                logger.error(f"Error enviando lote de promoción ({len(lote)} correos): {e}")
+            if inicio + 100 < len(destinatarios):
+                time.sleep(0.6)  # límite de Resend: ~2 peticiones por segundo
+        logger.info(f"Promoción '{asunto}': {enviados} enviados, {fallidos} fallidos")
+        return enviados, fallidos
 
     async def enviar_invitacion_admin(
         self,

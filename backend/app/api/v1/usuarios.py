@@ -23,6 +23,8 @@ from app.schemas.usuario import (
     UsuarioUpdate,
 )
 from app.schemas.cupon import CuponResponse
+from app.schemas.promocion import BajaPromocionesRequest
+from app.services import promociones_service
 from app.services.auth_service import auth_service
 from app.services.direccion_service import direccion_service
 from app.services.cupon_service import cupon_service
@@ -114,3 +116,16 @@ async def eliminar_direccion(
 ):
     """Elimina una dirección de envío."""
     await direccion_service.eliminar(db, current_user.id, direccion_id)
+
+
+@router.post("/promociones/baja", status_code=status.HTTP_200_OK)
+async def baja_promociones(
+    data: BajaPromocionesRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Baja de los correos de promociones con el enlace del correo (no requiere login)."""
+    from app.core.exceptions import ValidacionError
+
+    if not await promociones_service.dar_de_baja(db, data.token):
+        raise ValidacionError("This unsubscribe link is not valid.")
+    return {"ok": True}

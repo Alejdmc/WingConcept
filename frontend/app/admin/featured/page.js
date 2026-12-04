@@ -4,20 +4,17 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ExternalLink, Star } from 'lucide-react'
 import { api } from '@/lib/api'
-import { FEATURED_CATALOG, FEATURED_EXCLUDED_SLUGS, FEATURED_ORDER } from '@/lib/featuredProductsContent'
+import { FEATURED_CATALOG, FEATURED_EXCLUDED_SLUGS, featuredRank } from '@/lib/featuredProductsContent'
 import { reorderList, persistOrderChanges } from '@/lib/persistOrder'
 import ReorderButtons from '@/components/admin/ReorderButtons'
 
 const CATALOG_SLUGS = new Set(Object.keys(FEATURED_CATALOG))
 
 function sortFeatured(items) {
-  return [...items].sort((a, b) => {
-    const ai = FEATURED_ORDER.indexOf(a.slug)
-    const bi = FEATURED_ORDER.indexOf(b.slug)
-    const aRank = ai === -1 ? 100 + (a.orden_display ?? 0) : ai
-    const bRank = bi === -1 ? 100 + (b.orden_display ?? 0) : bi
-    return aRank - bRank || (a.orden_display ?? 0) - (b.orden_display ?? 0)
-  })
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => featuredRank(a.item) - featuredRank(b.item) || a.index - b.index)
+    .map(({ item }) => item)
 }
 
 export default function AdminFeaturedPage() {
@@ -38,7 +35,12 @@ export default function AdminFeaturedPage() {
     setError('')
     try {
       const data = await api.admin.productos({ por_pagina: 100 })
-      setItems(data.items || [])
+      const rows = data.items || []
+      // El orden del home vive en contenido_extra.home_order (no viene en el listado admin)
+      const catalogRows = rows.filter((p) => CATALOG_SLUGS.has(p.slug) && !FEATURED_EXCLUDED_SLUGS.includes(p.slug))
+      const full = await Promise.all(catalogRows.map((p) => api.admin.obtenerProducto(p.id).catch(() => null)))
+      const extraById = new Map(full.filter(Boolean).map((p) => [p.id, p.contenido_extra || {}]))
+      setItems(rows.map((p) => (extraById.has(p.id) ? { ...p, contenido_extra: extraById.get(p.id) } : p)))
     } catch {
       setError('Could not load products.')
     } finally {
@@ -65,19 +67,27 @@ export default function AdminFeaturedPage() {
   }
 
   const moveItem = async (index, direction) => {
-    const list = [...featuredItems]
+    const list = featuredItems.map((p) => ({ ...p, home_order: featuredRank(p) }))
     const target = direction === 'up' ? index - 1 : index + 1
-    const reordered = reorderList(list, index, target, 'orden_display')
-    setItems((prev) => {
-      const map = new Map(reordered.map((p) => [p.id, p]))
-      return prev.map((p) => map.get(p.id) || p)
-    })
+    const reordered = reorderList(list, index, target, 'home_order')
+    if (reordered === list) return
+    const withExtra = reordered.map((p) => ({ ...p, contenido_extra: { ...(p.contenido_extra || {}), home_order: p.home_order } }))
+    const byId = new Map(withExtra.map((p) => [p.id, p]))
+    setItems((prev) => prev.map((p) => byId.get(p.id) || p))
     setReordering(true)
     setError('')
+    setMessage('')
     try {
-      await persistOrderChanges(reordered, featuredItems, {
+      await persistOrderChanges(reordered, list, {
+        orderKey: 'home_order',
         getId: (item) => item.id,
-        update: (id, data) => api.admin.actualizarProducto(id, data),
+        update: async (id, data) => {
+          // Releer el producto para no pisar otros datos de contenido_extra
+          const fresh = await api.admin.obtenerProducto(id)
+          return api.admin.actualizarProducto(id, {
+            contenido_extra: { ...(fresh.contenido_extra || {}), home_order: data.home_order },
+          })
+        },
       })
       setMessage('Featured order updated on homepage.')
     } catch {

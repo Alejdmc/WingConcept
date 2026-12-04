@@ -2,109 +2,34 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
-import { ChevronDown, ArrowLeft, Zap, Shield, Gauge, Package, Fuel, Users, Link2, Settings, Check, Truck } from 'lucide-react'
+import { ChevronDown, ArrowLeft, Check } from 'lucide-react'
 import SafeImage from '@/components/ui/SafeImage'
+import CmsLink from '@/components/ui/CmsLink'
 import Gallery from '@/components/sections/Gallery'
 import { api } from '@/lib/api'
 import { FALLBACK_IMAGES } from '@/lib/imageDefaults'
-import {
-  NOMADIC_BASE_PRICE,
-  NOMADIC_CHASSIS_SUMMARY,
-  NOMADIC_INCLUDED,
-  NOMADIC_ENGINES,
-  NOMADIC_SPECS,
-  NOMADIC_GALLERY,
-  NOMADIC_HERO_IMAGE,
-} from '@/lib/nomadicContent'
-import { mergeEngineList, mergeFeatureList } from '@/lib/contentUtils'
-import { resolveNomadicGallery } from '@/lib/productImages'
+import { NOMADIC_BASE_PRICE, NOMADIC_GALLERY } from '@/lib/nomadicContent'
+import { resolveTrikePage } from '@/lib/trikePageContent'
+import { trikeIcon } from '@/lib/trikeIcons'
 
-const ICON_MAP = { Zap, Shield, Gauge, Package, Fuel, Users, Link: Link2, Settings, Truck }
-
-const nomadicFallback = {
-  id: 2,
-  name: 'Nomadic Trike',
-  tagline: NOMADIC_CHASSIS_SUMMARY.tagline,
-  description: NOMADIC_CHASSIS_SUMMARY.description,
-  image: NOMADIC_HERO_IMAGE,
-  year: 2026,
-  brand: 'Wing Concept',
-  philosophy: 'Go Further, Land Anywhere',
-  basePrice: NOMADIC_BASE_PRICE,
-  model: NOMADIC_CHASSIS_SUMMARY.model,
-  chassisSubtitle: NOMADIC_CHASSIS_SUMMARY.subtitle,
-  included: NOMADIC_INCLUDED,
-  features: [
-    {
-      icon: Zap,
-      title: 'Adventure & Remote Exploration',
-      desc: 'Large tundra tires for smooth rides over rough terrain and trouble-free takeoffs and landings on challenging ground.',
-    },
-    {
-      icon: Shield,
-      title: 'Tandem-to-Single In Flight',
-      desc: 'In-flight adjustable attachment points allow parachutist deployment and better weight distribution from tandem to single configuration.',
-    },
-    {
-      icon: Gauge,
-      title: '45 kg Dry Chassis',
-      desc: 'Laser-cut stainless steel — incredibly strong yet lightweight, with a 4-ton resistance wire and gravity adjustment system.',
-    },
-    {
-      icon: Shield,
-      title: 'Front Disc Brake',
-      desc: 'Added front disc brake for greater safety — no complicated maneuvers required to stop.',
-    },
-    {
-      icon: Users,
-      title: 'Pilot Above Passenger',
-      desc: 'Pilot sits several inches above the passenger for better visibility and easier landings. Harness designed for safety and freedom of movement.',
-    },
-    {
-      icon: Package,
-      title: 'Multi-Engine Compatible',
-      desc: 'Compatible with Vittorazi Cosmos 300, Polini Thor 303/260/202, Zeus 300, Simonini Victor One 54 HP, and more via interchangeable motor mounts.',
-    },
-    {
-      icon: Truck,
-      title: 'Easy Transport',
-      desc: 'Telescopic rear axles fit in a pickup truck. Matching-icon assembly system makes field setup a breeze.',
-    },
-  ],
-  engines: NOMADIC_ENGINES,
-  specs: NOMADIC_SPECS,
-  gallery: NOMADIC_GALLERY,
-}
+const BUTTON_STYLES = [
+  'inline-flex items-center justify-center gap-3 bg-brand text-white px-8 py-4 rounded-lg font-bold uppercase tracking-widest hover:bg-brand/90 transition',
+  'inline-flex items-center justify-center border-2 border-brand text-brand px-8 py-4 rounded-lg font-bold uppercase tracking-widest hover:bg-brand hover:text-white transition',
+  'inline-flex items-center justify-center border-2 border-borderline text-ink px-8 py-4 rounded-lg font-bold uppercase tracking-widest hover:border-brand hover:text-brand transition',
+]
 
 export default function NomadicPage() {
-  const [nomadic, setNomadic] = useState(nomadicFallback)
+  // Textos, botones y fotos editables en Admin → Trike pages
+  const [nomadic, setNomadic] = useState(() => resolveTrikePage('nomadic-trike'))
 
   useEffect(() => {
-    api.productos.obtener('nomadic-trike').then((p) => {
-      const extra = p.contenido_extra || {}
-      setNomadic((prev) => ({
-        ...prev,
-        name: p.nombre || prev.name,
-        description: p.descripcion || prev.description,
-        tagline: extra.tagline || prev.tagline,
-        philosophy: extra.philosophy || prev.philosophy,
-        year: extra.year || prev.year,
-        brand: extra.brand || prev.brand,
-        basePrice: NOMADIC_BASE_PRICE,
-        image: resolveNomadicGallery(extra)[0]?.src || NOMADIC_HERO_IMAGE,
-        features: mergeFeatureList(extra.features, prev.features).map((f) => ({
-          ...f,
-          icon: ICON_MAP[f.icon] || Package,
-        })),
-        engines: mergeEngineList(extra.engines_list, prev.engines),
-        specs: extra.specs && Object.keys(extra.specs).length ? extra.specs : prev.specs,
-        gallery: resolveNomadicGallery(extra),
-      }))
-    }).catch(() => {})
+    api.productos.obtener('nomadic-trike')
+      .then((p) => setNomadic(resolveTrikePage('nomadic-trike', p)))
+      .catch(() => {})
   }, [])
 
-  const galleryItems = nomadic.gallery || NOMADIC_GALLERY
-  const includedItems = nomadic.included || NOMADIC_INCLUDED
+  const galleryItems = nomadic.gallery?.length ? nomadic.gallery : NOMADIC_GALLERY
+  const includedItems = nomadic.includedItems
 
   return (
     <div className="min-h-screen bg-white">
@@ -132,7 +57,7 @@ export default function NomadicPage() {
               className="space-y-8">
               <div>
                 <p className="text-brand font-bold uppercase tracking-widest text-sm mb-4">
-                  {nomadic.brand} — {nomadic.model || 'Nomadic V15.0'} · {nomadic.year}
+                  {nomadic.eyebrow}
                 </p>
                 <h1 className="text-4xl sm:text-6xl md:text-7xl font-black uppercase text-ink leading-tight mb-4">
                   {nomadic.name}
@@ -144,19 +69,20 @@ export default function NomadicPage() {
               <p className="text-lg text-ink leading-relaxed">{nomadic.description}</p>
 
               <div className="bg-brand-soft border-2 border-brand rounded-xl p-6">
-                <p className="text-brand font-bold uppercase tracking-widest text-sm mb-2">Philosophy</p>
+                <p className="text-brand font-bold uppercase tracking-widest text-sm mb-2">{nomadic.philosophyLabel}</p>
                 <p className="text-3xl font-black text-brand">{nomadic.philosophy}</p>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-4">
-                <Link href="/paratrike/nomadic/configurador" className="inline-flex items-center justify-center gap-3 bg-brand text-white px-8 py-4 rounded-lg font-bold uppercase tracking-widest hover:bg-brand/90 transition">
-                  Customize Now
-                  <ChevronDown className="w-4 h-4 rotate-180" />
-                </Link>
-                <a href="#included" className="inline-flex items-center justify-center border-2 border-brand text-brand px-8 py-4 rounded-lg font-bold uppercase tracking-widest hover:bg-brand hover:text-white transition">
-                  What&apos;s Included
-                </a>
-              </div>
+              {nomadic.buttons.length > 0 && (
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
+                  {nomadic.buttons.map((button, i) => (
+                    <CmsLink key={`${button.href}-${i}`} href={button.href} className={BUTTON_STYLES[Math.min(i, BUTTON_STYLES.length - 1)]}>
+                      {button.label}
+                      {i === 0 && <ChevronDown className="w-4 h-4 rotate-180" />}
+                    </CmsLink>
+                  ))}
+                </div>
+              )}
             </motion.div>
 
             <motion.div
@@ -165,7 +91,7 @@ export default function NomadicPage() {
               transition={{ duration: 0.8 }}
               className="relative aspect-square rounded-2xl overflow-hidden shadow-2xl">
               <SafeImage
-                src={nomadic.image}
+                src={nomadic.heroImage}
                 alt={nomadic.name}
                 fill
                 className="object-cover"
@@ -185,24 +111,24 @@ export default function NomadicPage() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             className="text-center mb-16">
-            <p className="text-brand font-bold uppercase tracking-[0.3em] text-sm mb-4">Standard Chassis Package</p>
-            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">What&apos;s Included</h2>
+            <p className="text-brand font-bold uppercase tracking-[0.3em] text-sm mb-4">{nomadic.includedEyebrow}</p>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">{nomadic.includedTitle}</h2>
             <div className="h-1 w-16 bg-brand mx-auto mb-8" />
             <p className="text-4xl sm:text-5xl font-black text-brand">
-              ${Number(nomadic.basePrice ?? NOMADIC_BASE_PRICE).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              ${Number(NOMADIC_BASE_PRICE).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               <span className="text-xl text-ink2 font-bold ml-2">USD</span>
             </p>
             <p className="text-ink2 mt-4 max-w-2xl mx-auto text-lg">
-              {nomadic.chassisSubtitle || NOMADIC_CHASSIS_SUMMARY.subtitle}. All characteristics below are included by default in every basic trike.
+              {nomadic.includedNote}
             </p>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
             {includedItems.map((item, i) => {
-              const IconComponent = ICON_MAP[item.icon] || Package
+              const IconComponent = trikeIcon(item.icon)
               return (
                 <motion.div
-                  key={item.title}
+                  key={`${item.title}-${i}`}
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.08 }}
@@ -228,13 +154,15 @@ export default function NomadicPage() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             className="bg-gradient-to-r from-brand to-brand/85 rounded-2xl p-8 sm:p-12 text-white text-center">
-            <p className="text-sm font-bold uppercase tracking-[0.25em] text-white/80 mb-3">Configure Your Build</p>
+            <p className="text-sm font-bold uppercase tracking-[0.25em] text-white/80 mb-3">{nomadic.buildEyebrow}</p>
             <p className="text-xl sm:text-2xl font-black uppercase mb-6">
-              Add engine, propeller & accessories in the configurator
+              {nomadic.buildTitle}
             </p>
-            <Link href="/paratrike/nomadic/configurador" className="inline-block bg-white text-brand px-10 py-4 font-black uppercase tracking-widest rounded-lg hover:bg-white/90 transition">
-              Open Configurator
-            </Link>
+            {nomadic.buildButton.label && (
+              <CmsLink href={nomadic.buildButton.href} className="inline-block bg-white text-brand px-10 py-4 font-black uppercase tracking-widest rounded-lg hover:bg-white/90 transition">
+                {nomadic.buildButton.label}
+              </CmsLink>
+            )}
           </motion.div>
         </div>
       </section>
@@ -243,12 +171,12 @@ export default function NomadicPage() {
       <section className="py-24 px-6 bg-bg2">
         <div className="max-w-7xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} className="text-center mb-16">
-            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink">Why Nomadic?</h2>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink">{nomadic.featuresTitle}</h2>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {nomadic.features.map((feature, i) => {
-              const IconComponent = feature.icon
+              const IconComponent = trikeIcon(feature.icon)
               return (
                 <motion.div
                   key={i}
@@ -268,14 +196,14 @@ export default function NomadicPage() {
         </div>
       </section>
 
-      <Gallery images={galleryItems} preset="nomadic" eyebrow="Nomadic Trike" title="Photo Gallery" bgClass="bg-white" />
+      <Gallery images={galleryItems} preset="nomadic" eyebrow={nomadic.galleryEyebrow} title={nomadic.galleryTitle} bgClass="bg-white" />
 
       {/* Engines */}
       <section className="py-24 px-6 bg-white">
         <div className="max-w-7xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} className="text-center mb-16">
-            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink">Compatible Engines</h2>
-            <p className="text-ink2 text-lg mt-4">Multi-engine mount supports the following powerplants</p>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink">{nomadic.enginesTitle}</h2>
+            {nomadic.enginesSubtitle && <p className="text-ink2 text-lg mt-4">{nomadic.enginesSubtitle}</p>}
           </motion.div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -303,7 +231,7 @@ export default function NomadicPage() {
       <section className="py-24 px-6 bg-bg2">
         <div className="max-w-7xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} className="text-center mb-16">
-            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink">Specifications</h2>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink">{nomadic.specsTitle}</h2>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -326,14 +254,18 @@ export default function NomadicPage() {
       <section className="py-24 px-6 bg-gradient-to-r from-brand to-brand/80">
         <div className="max-w-4xl mx-auto text-center text-white">
           <motion.h2 initial={{ opacity: 0, scale: 0.8 }} whileInView={{ opacity: 1, scale: 1 }} className="text-3xl sm:text-6xl font-black uppercase mb-8">
-            Ready to Go Further?
+            {nomadic.ctaTitle}
           </motion.h2>
-          <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} transition={{ delay: 0.2 }} className="text-xl text-white/90 mb-12">
-            Configure your Nomadic Trike and start planning your next expedition.
-          </motion.p>
-          <Link href="/paratrike/nomadic/configurador" className="inline-block bg-white text-brand px-12 py-5 font-black uppercase tracking-widest rounded-lg hover:bg-white/90 transition text-lg">
-            Build Your Nomadic
-          </Link>
+          {nomadic.ctaText && (
+            <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} transition={{ delay: 0.2 }} className="text-xl text-white/90 mb-12">
+              {nomadic.ctaText}
+            </motion.p>
+          )}
+          {nomadic.ctaButton.label && (
+            <CmsLink href={nomadic.ctaButton.href} className="inline-block bg-white text-brand px-12 py-5 font-black uppercase tracking-widest rounded-lg hover:bg-white/90 transition text-lg">
+              {nomadic.ctaButton.label}
+            </CmsLink>
+          )}
         </div>
       </section>
     </div>

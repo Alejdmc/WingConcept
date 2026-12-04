@@ -9,11 +9,11 @@ from typing import List, Optional
 from uuid import UUID
 
 from slugify import slugify
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete as sa_delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import RecursoNoEncontradoError
+from app.core.exceptions import RecursoDuplicadoError, RecursoNoEncontradoError, ValidacionError
 from app.models.producto import Producto
 from app.models.variante import Variante
 from app.schemas.producto import (
@@ -35,6 +35,8 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 CACHE_PREFIX = "productos"
+# Solo estas categorías se pueden borrar de verdad desde el admin
+CATEGORIAS_BORRABLES = frozenset({"repuestos", "accesorios", "vela"})
 # Columnas NOT NULL: un null explícito del admin se ignora en vez de romper con 503
 NO_NULOS_PRODUCTO = ("nombre", "categoria", "activo", "destacado", "orden_display")
 NO_NULOS_VARIANTE = ("nombre", "precio", "stock", "stock_minimo", "activo", "es_principal")
@@ -353,6 +355,34 @@ class ProductoService:
         await db.commit()
         await cache_delete_pattern(f"{CACHE_PREFIX}:*")
         logger.info(f"Producto desactivado: {producto_id}")
+
+    async def eliminar_permanente(self, db: AsyncSession, producto_id: UUID) -> None:
+        """Borra de verdad un repuesto/accesorio/vela que nunca se vendió.
+
+        Los trikes y paramotores no se borran (solo se ocultan). Si el producto aparece
+        en alguna orden, no se borra para no romper el historial de compras.
+        """
+        from app.models.orden import ItemOrden
+
+        producto = await self.obtener_por_id(db, producto_id)
+        if producto.categoria not in CATEGORIAS_BORRABLES:
+            raise ValidacionError(
+                "Only parts, accessories and paragliders can be deleted. Hide this product instead."
+            )
+        en_ordenes = await db.scalar(
+            select(func.count())
+            .select_from(ItemOrden)
+            .join(Variante, ItemOrden.variante_id == Variante.id)
+            .where(Variante.producto_id == producto_id)
+        )
+        if en_ordenes:
+            raise RecursoDuplicadoError(
+                "This item is part of customer orders, so it can't be deleted. Hide it instead."
+            )
+        await db.execute(sa_delete(Producto).where(Producto.id == producto_id))
+        await db.commit()
+        await cache_delete_pattern(f"{CACHE_PREFIX}:*")
+        logger.info(f"Producto eliminado definitivamente: {producto_id}")
 
     # ── Variantes ──────────────────────────────────────────────────────────────
 

@@ -38,6 +38,7 @@ class UsuarioResponse(UsuarioBase):
     rol: str
     activo: bool
     email_verificado: bool
+    acepta_promociones: bool = True
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -47,6 +48,7 @@ class UsuarioUpdate(BaseModel):
     nombre: Optional[str] = Field(None, min_length=2, max_length=100)
     apellido: Optional[str] = Field(None, min_length=2, max_length=100)
     telefono: Optional[str] = Field(None, max_length=20)
+    acepta_promociones: Optional[bool] = None
 
     @field_validator("nombre", "apellido")
     @classmethod

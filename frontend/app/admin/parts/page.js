@@ -1,10 +1,10 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Pencil, Trash2, Eye, EyeOff } from 'lucide-react'
 import { api } from '@/lib/api'
 import ImageUploadField from '@/components/admin/ImageUploadField'
 import { loadAdminCatalog, parseListPrice } from '@/lib/loadPartsCatalog'
-import { reorderList, persistOrderChanges } from '@/lib/persistOrder'
+import { reorderList, applyReorder, persistOrderChanges } from '@/lib/persistOrder'
 import ReorderButtons from '@/components/admin/ReorderButtons'
 
 const DEFAULT_STOCK = 10
@@ -213,6 +213,15 @@ export default function AdminPartsPage() {
   const [editLoading, setEditLoading] = useState(false)
   const [reordering, setReordering] = useState(false)
   const [message, setMessage] = useState('')
+  const [busyId, setBusyId] = useState(null)
+  const formRef = useRef(null)
+
+  // El formulario se abre arriba de la tabla: llevar la vista hasta él
+  useEffect(() => {
+    if ((editing || creating) && formRef.current) {
+      formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [editing, creating])
 
   const load = async () => {
     setLoading(true)
@@ -281,6 +290,7 @@ export default function AdminPartsPage() {
 
     setCreating(false)
     setEditing(null)
+    setMessage(form.id ? `"${payload.nombre}" saved.` : `"${payload.nombre}" created.`)
     load()
   }
 
@@ -299,21 +309,34 @@ export default function AdminPartsPage() {
   }
 
   const handleToggle = async (item) => {
+    setBusyId(item.id)
+    setError('')
+    setMessage('')
     try {
       await api.admin.actualizarProducto(item.id, { activo: !item.activo })
-      load()
-    } catch {
-      setError('Error changing status.')
+      setItems((prev) => prev.map((p) => (p.id === item.id ? { ...p, activo: !p.activo } : p)))
+      setMessage(`"${item.nombre}" is now ${item.activo ? 'hidden from' : 'visible on'} /parts.`)
+    } catch (err) {
+      setError(err.detail || 'Error changing status.')
+    } finally {
+      setBusyId(null)
     }
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm('Deactivate this item? It will no longer appear on /parts or in cart.')) return
+  const handleDelete = async (item) => {
+    if (!confirm(`Delete "${item.nombre}" permanently? This cannot be undone.`)) return
+    setBusyId(item.id)
+    setError('')
+    setMessage('')
     try {
-      await api.admin.eliminarProducto(id)
-      load()
-    } catch {
-      setError('Error deactivating item.')
+      await api.admin.borrarProductoDefinitivo(item.id)
+      setItems((prev) => prev.filter((p) => p.id !== item.id))
+      if (editing?.id === item.id) setEditing(null)
+      setMessage(`"${item.nombre}" deleted.`)
+    } catch (err) {
+      setError(err.detail || 'Error deleting item.')
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -326,14 +349,14 @@ export default function AdminPartsPage() {
     const list = [...filtered]
     const target = direction === 'up' ? index - 1 : index + 1
     const reordered = reorderList(list, index, target, 'orden_display')
-    setItems((prev) => {
-      const map = new Map(reordered.map((p) => [p.id, p]))
-      return prev.map((p) => map.get(p.id) || p)
-    })
+    if (reordered === list) return
+    setItems((prev) => applyReorder(prev, reordered, { orderKey: 'orden_display' }))
     setReordering(true)
     setError('')
+    setMessage('')
     try {
       await persistOrderChanges(reordered, filtered, {
+        orderKey: 'orden_display',
         getId: (item) => item.id,
         update: (id, data) => api.admin.actualizarProducto(id, data),
       })
@@ -401,6 +424,7 @@ export default function AdminPartsPage() {
         ))}
       </div>
 
+      <div ref={formRef} className="scroll-mt-40" />
       {creating && (
         <div className="mb-8">
           <h2 className="font-black text-lg mb-4">New catalog item</h2>
@@ -437,7 +461,7 @@ export default function AdminPartsPage() {
             {loading ? (
               <tr><td colSpan="8" className="py-8 text-center text-ink2">Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan="8" className="py-8 text-center text-ink2">No items in this category. Run seed_parts_catalog.py in the backend container to populate the catalog.</td></tr>
+              <tr><td colSpan="8" className="py-8 text-center text-ink2">No items in this category. Use “New item” to add one.</td></tr>
             ) : (
               filtered.map((item, index) => {
                 const variante = item.variantes?.find((v) => v.es_principal) || item.variantes?.[0]
@@ -471,13 +495,13 @@ export default function AdminPartsPage() {
                     </td>
                     <td className="py-4 px-6">
                       <div className="flex gap-2">
-                        <button title="Edit" onClick={() => openEdit(item)} className="p-2 border rounded hover:border-brand">
+                        <button type="button" title="Edit" aria-label={`Edit ${item.nombre}`} disabled={busyId === item.id} onClick={() => openEdit(item)} className="p-2 border rounded hover:border-brand disabled:opacity-40">
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button title={item.activo ? 'Hide' : 'Activate'} onClick={() => handleToggle(item)} className="p-2 border rounded hover:border-brand">
+                        <button type="button" title={item.activo ? 'Hide from /parts' : 'Show on /parts'} aria-label={item.activo ? `Hide ${item.nombre}` : `Show ${item.nombre}`} disabled={busyId === item.id} onClick={() => handleToggle(item)} className="p-2 border rounded hover:border-brand disabled:opacity-40">
                           {item.activo ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
-                        <button title="Deactivate" onClick={() => handleDelete(item.id)} className="p-2 border rounded hover:border-red-400 text-red-500">
+                        <button type="button" title="Delete permanently" aria-label={`Delete ${item.nombre}`} disabled={busyId === item.id} onClick={() => handleDelete(item)} className="p-2 border rounded hover:border-red-400 text-red-500 disabled:opacity-40">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>

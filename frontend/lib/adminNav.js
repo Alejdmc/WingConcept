@@ -17,6 +17,8 @@ import {
   Feather,
   LayoutDashboard,
   Recycle,
+  PanelsTopLeft,
+  Mail,
 } from 'lucide-react'
 
 /** Sidebar structure for the admin panel — grouped by purpose. */
@@ -36,6 +38,7 @@ export const ADMIN_NAV = [
       { label: 'News', href: '/admin/news', icon: Newspaper, hint: 'Homepage news cards and /news page' },
       { label: 'Paramotors page', href: '/admin/paramotors', icon: Wind, hint: 'Cards on /paramotors' },
       { label: 'Paratrikes page', href: '/admin/paratrikes', icon: Plane, hint: 'Cards on /paratrike' },
+      { label: 'Trike pages', href: '/admin/trike-pages', icon: PanelsTopLeft, hint: 'Nomadic and Vanguard pages: texts, buttons, photos' },
       { label: 'Adventure & events', href: '/admin/contenido', icon: Compass, hint: 'Adventure, Shows and Events pages' },
     ],
   },
@@ -54,6 +57,7 @@ export const ADMIN_NAV = [
     items: [
       { label: 'Orders', href: '/admin/orders', icon: ShoppingCart },
       { label: 'Discounts', href: '/admin/descuentos', icon: Tag },
+      { label: 'Customers & email', href: '/admin/customers', icon: Mail, hint: 'Registered customers and promo emails' },
     ],
   },
   {

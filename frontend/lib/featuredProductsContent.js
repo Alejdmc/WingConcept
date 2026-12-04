@@ -13,6 +13,17 @@ export const FEATURED_EXCLUDED_SLUGS = ['i-pro', 'disruptor-trike', 'paramotor-t
 
 export const FEATURED_ORDER = ['vanguard-v8', 'nomadic-trike', 'disruptor-paramotor']
 
+/**
+ * Posición en el home: la elegida con las flechas en Admin → Featured products
+ * (contenido_extra.home_order); si nunca se ordenó, el orden fijo de FEATURED_ORDER.
+ */
+export function featuredRank(product) {
+  const order = product?.contenido_extra?.home_order
+  if (typeof order === 'number' && Number.isFinite(order)) return order
+  const i = FEATURED_ORDER.indexOf(product?.slug)
+  return 1000 + (i === -1 ? FEATURED_ORDER.length : i)
+}
+
 /** Tagline under title — keep ~2 lines at card width (line-clamp-2). */
 export const FEATURED_CATALOG = {
   'vanguard-v8': {
@@ -95,14 +106,10 @@ export function mergeFeaturedProducts(apiItems = []) {
   if (!apiItems.length) {
     return FEATURED_ORDER.map((slug) => buildFeaturedProduct(null, FEATURED_CATALOG[slug])).filter(Boolean)
   }
-  const rank = (slug) => {
-    const i = FEATURED_ORDER.indexOf(slug)
-    return i === -1 ? FEATURED_ORDER.length : i
-  }
   return apiItems
     .filter((p) => p.activo !== false && !FEATURED_EXCLUDED_SLUGS.includes(p.slug))
     .map((p, i) => ({ p, i }))
-    .sort((a, b) => rank(a.p.slug) - rank(b.p.slug) || a.i - b.i)
+    .sort((a, b) => featuredRank(a.p) - featuredRank(b.p) || a.i - b.i)
     .map(({ p }) => buildFeaturedProduct(p, FEATURED_CATALOG[p.slug]))
     .filter(Boolean)
 }

@@ -1,125 +1,31 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import Link from 'next/link'
-import { Check, Zap, Shield, Gauge, Package, Truck, Fuel, Backpack, Wind, Feather, Users, Link2, Settings } from 'lucide-react'
+import { Check } from 'lucide-react'
 import SafeImage from '@/components/ui/SafeImage'
+import CmsLink from '@/components/ui/CmsLink'
 import { api } from '@/lib/api'
-import {
-  VANGUARD_BASE_PRICE,
-  VANGUARD_CHASSIS_SUMMARY,
-  VANGUARD_INCLUDED,
-  VANGUARD_ENGINES,
-  VANGUARD_HERO_IMAGE,
-} from '@/lib/vanguardContent'
-import { mergeEngineList, mergeFeatureList } from '@/lib/contentUtils'
-import { resolveVanguardHero } from '@/lib/productImages'
+import { VANGUARD_BASE_PRICE, VANGUARD_HERO_IMAGE } from '@/lib/vanguardContent'
+import { resolveTrikePage } from '@/lib/trikePageContent'
+import { trikeIcon } from '@/lib/trikeIcons'
 
-const ICON_MAP = { Zap, Shield, Gauge, Package, Truck, Fuel, Backpack, Wind, Feather, Users, Link: Link2, Settings }
-
-const vanguardFallback = {
-  id: 1,
-  name: 'Vanguard V8.0',
-  tagline: 'The Ultimate High-Performance Trike',
-  description:
-    'Developed in collaboration with pilots and engineers using state-of-the-art software, the Vanguard V8.0 is the benchmark in high-performance trikes. Unique trike with three interchangeable flight modes — Commercial, Adventure, and Reportage — plus adjustable center of gravity in flight.',
-  image: VANGUARD_HERO_IMAGE,
-  year: 2020,
-  brand: 'Wing Concept',
-  philosophy: 'Passion, Science, and Freedom',
-  basePrice: VANGUARD_BASE_PRICE,
-  model: VANGUARD_CHASSIS_SUMMARY.model,
-  chassisSubtitle: VANGUARD_CHASSIS_SUMMARY.subtitle,
-  included: VANGUARD_INCLUDED,
-
-  features: [
-    {
-      icon: Zap,
-      title: 'In-Flight Movable Center of Gravity',
-      desc: 'Adjust the center of gravity while in the air. Perfect for tandem paragliding with precise transition from Tandem to Single configuration during flight.',
-    },
-    {
-      icon: Shield,
-      title: 'SSS (Seat Swap System)',
-      desc: 'Easy removal of passenger seat with passive safety through suspended seat system rather than rigid attachment.',
-    },
-    {
-      icon: Gauge,
-      title: 'ECMB (Electrical Maintenance Box)',
-      desc: 'Centralized electrical management with simple component inspection and flexible accessory integration.',
-    },
-    {
-      icon: Shield,
-      title: 'S.A. Shock Absorber (Active Suspension)',
-      desc: '1200N resistance per unit. Only 350g each. Safe takeoffs on unprepared terrain and short runways.',
-    },
-    {
-      icon: Package,
-      title: 'Interchangeable Mission Pod',
-      desc: 'Swap the passenger basket to match the mission: Commercial for tandem flights and rental fleets, Adventure for backcountry exploration, or Reportage for aerial photography and filming — all on the same airframe.',
-    },
-    {
-      icon: Truck,
-      title: 'Tool-Free Field Disassembly',
-      desc: 'Breaks down quickly for effortless ground transport — no trailer required. The compact footprint is engineered to load straight into the bed of a pickup truck.',
-    },
-    {
-      icon: Fuel,
-      title: 'Onboard Fuel Gauge & Dual USB Charging',
-      desc: 'Every trike ships with an integrated fuel gauge and dual USB charging ports, keeping the pilot informed and devices powered throughout the flight.',
-    },
-    {
-      icon: Backpack,
-      title: 'Passenger Backrest Instrument & Hydration Pocket',
-      desc: 'The passenger seat backrest doubles as an instrument holder and carries a dedicated Camel Back pocket, keeping the pilot informed and hydrated, plus side pockets and retention straps for the communication radio.',
-    },
-    {
-      icon: Wind,
-      title: 'Low-Drag Propeller Protection Mesh',
-      desc: 'The only trike in the world with a low propeller guard mesh that shields against sand and small stones kicked up by the wheels, while its dynamic design still allows full airflow to the propeller without adding drag.',
-    },
-    {
-      icon: Feather,
-      title: 'Ultra-Light Airframe',
-      desc: 'The bare structure — fully instrumented, without engine or propeller — weighs just 60 kg (132 lb), delivering an exceptional power-to-weight ratio.',
-    },
-  ],
-
-  engines: VANGUARD_ENGINES,
-
-  specs: {
-    'Orientation': 'Tandem flight & short runway operations',
-    'Development Year': '2020',
-    'Chassis Type': 'Lightweight & Durable',
-    'Suspension': 'Active (S.A. System)',
-    'Safety': 'Passive seat suspension',
-  },
-}
+const BUTTON_STYLES = [
+  'bg-brand text-white px-8 py-4 font-black uppercase tracking-widest rounded hover:bg-brand/90 transition text-center',
+  'border-2 border-brand text-brand px-8 py-4 font-black uppercase tracking-widest rounded hover:bg-brand hover:text-white transition text-center',
+  'border-2 border-borderline text-ink px-8 py-4 font-black uppercase tracking-widest rounded hover:border-brand hover:text-brand transition text-center',
+]
 
 export default function ParatrikePage() {
-  const [vanguard, setVanguard] = useState(vanguardFallback)
+  // Textos, botones y fotos editables en Admin → Trike pages
+  const [vanguard, setVanguard] = useState(() => resolveTrikePage('vanguard-v8'))
 
   useEffect(() => {
-    api.productos.obtener('vanguard-v8').then((p) => {
-      const extra = p.contenido_extra || {}
-      setVanguard((prev) => ({
-        ...prev,
-        name: p.nombre || prev.name,
-        description: p.descripcion || prev.description,
-        tagline: extra.tagline || prev.tagline,
-        philosophy: extra.philosophy || prev.philosophy,
-        image: resolveVanguardHero(extra),
-        features: mergeFeatureList(extra.features, prev.features).map((f) => ({
-          ...f,
-          icon: ICON_MAP[f.icon] || Package,
-        })),
-        engines: mergeEngineList(extra.engines_list, prev.engines),
-        specs: extra.specs && Object.keys(extra.specs).length ? extra.specs : prev.specs,
-      }))
-    }).catch(() => {})
+    api.productos.obtener('vanguard-v8')
+      .then((p) => setVanguard(resolveTrikePage('vanguard-v8', p)))
+      .catch(() => {})
   }, [])
 
-  const includedItems = vanguard.included || VANGUARD_INCLUDED
+  const includedItems = vanguard.includedItems
 
   return (
     <main className="bg-white">
@@ -127,26 +33,30 @@ export default function ParatrikePage() {
       <section className="relative min-h-[90vh] flex items-center pt-32 pb-16 px-6 bg-gradient-to-b from-bg2 to-white">
         <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <motion.div initial={{ opacity: 0, x: -50 }} whileInView={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }}>
-            <p className="text-brand font-bold uppercase tracking-[0.3em] text-sm mb-4">Premium Trike</p>
+            <p className="text-brand font-bold uppercase tracking-[0.3em] text-sm mb-4">{vanguard.eyebrow}</p>
             <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black uppercase text-ink mb-6 leading-tight">{vanguard.name}</h1>
             <p className="text-xl text-ink2 font-semibold mb-4">{vanguard.tagline}</p>
             <p className="text-lg text-ink leading-relaxed mb-8">{vanguard.description}</p>
 
             <div className="bg-brand-soft border-l-4 border-brand rounded p-6 mb-8">
-              <p className="text-sm uppercase tracking-widest font-bold text-brand mb-2">Philosophy</p>
+              <p className="text-sm uppercase tracking-widest font-bold text-brand mb-2">{vanguard.philosophyLabel}</p>
               <p className="text-ink font-black text-lg">{vanguard.philosophy}</p>
             </div>
 
-            <div className="flex flex-col md:flex-row md:flex-wrap gap-4">
-              <Link href="/paratrike/vanguard/configuration" className="bg-brand text-white px-8 py-4 font-black uppercase tracking-widest rounded hover:bg-brand/90 transition text-center">Customize Now</Link>
-              <a href="#included" className="border-2 border-brand text-brand px-8 py-4 font-black uppercase tracking-widest rounded hover:bg-brand hover:text-white transition text-center">What&apos;s Included</a>
-              <a href="#specs" className="border-2 border-borderline text-ink px-8 py-4 font-black uppercase tracking-widest rounded hover:border-brand hover:text-brand transition text-center">View Specs</a>
-            </div>
+            {vanguard.buttons.length > 0 && (
+              <div className="flex flex-col md:flex-row md:flex-wrap gap-4">
+                {vanguard.buttons.map((button, i) => (
+                  <CmsLink key={`${button.href}-${i}`} href={button.href} className={BUTTON_STYLES[Math.min(i, BUTTON_STYLES.length - 1)]}>
+                    {button.label}
+                  </CmsLink>
+                ))}
+              </div>
+            )}
           </motion.div>
 
           <motion.div initial={{ opacity: 0, x: 50 }} whileInView={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }} className="relative h-96 lg:h-full lg:min-h-[600px]">
             <div className="relative w-full h-full bg-transparent rounded-xl overflow-hidden">
-              <SafeImage src={vanguard.image} alt={vanguard.name} fill className="object-contain" priority fallbackSrc={VANGUARD_HERO_IMAGE} />
+              <SafeImage src={vanguard.heroImage} alt={vanguard.name} fill className="object-contain" priority fallbackSrc={VANGUARD_HERO_IMAGE} />
             </div>
           </motion.div>
         </div>
@@ -159,24 +69,24 @@ export default function ParatrikePage() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             className="text-center mb-16">
-            <p className="text-brand font-bold uppercase tracking-[0.3em] text-sm mb-4">Standard Chassis Package</p>
-            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">What&apos;s Included</h2>
+            <p className="text-brand font-bold uppercase tracking-[0.3em] text-sm mb-4">{vanguard.includedEyebrow}</p>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">{vanguard.includedTitle}</h2>
             <div className="h-1 w-16 bg-brand mx-auto mb-8" />
             <p className="text-4xl sm:text-5xl font-black text-brand">
-              ${Number(vanguard.basePrice ?? VANGUARD_BASE_PRICE).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              ${Number(VANGUARD_BASE_PRICE).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               <span className="text-xl text-ink2 font-bold ml-2">USD</span>
             </p>
             <p className="text-ink2 mt-4 max-w-2xl mx-auto text-lg">
-              {vanguard.chassisSubtitle || VANGUARD_CHASSIS_SUMMARY.subtitle}. All characteristics below are included by default in every basic trike.
+              {vanguard.includedNote}
             </p>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
             {includedItems.map((item, i) => {
-              const IconComponent = ICON_MAP[item.icon] || Package
+              const IconComponent = trikeIcon(item.icon)
               return (
                 <motion.div
-                  key={item.title}
+                  key={`${item.title}-${i}`}
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.08 }}
@@ -202,13 +112,15 @@ export default function ParatrikePage() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             className="bg-gradient-to-r from-brand to-brand/85 rounded-2xl p-8 sm:p-12 text-white text-center">
-            <p className="text-sm font-bold uppercase tracking-[0.25em] text-white/80 mb-3">Configure Your Build</p>
+            <p className="text-sm font-bold uppercase tracking-[0.25em] text-white/80 mb-3">{vanguard.buildEyebrow}</p>
             <p className="text-xl sm:text-2xl font-black uppercase mb-6">
-              Add engine, propeller & accessories in the configurator
+              {vanguard.buildTitle}
             </p>
-            <Link href="/paratrike/vanguard/configuration" className="inline-block bg-white text-brand px-10 py-4 font-black uppercase tracking-widest rounded-lg hover:bg-white/90 transition">
-              Open Configurator
-            </Link>
+            {vanguard.buildButton.label && (
+              <CmsLink href={vanguard.buildButton.href} className="inline-block bg-white text-brand px-10 py-4 font-black uppercase tracking-widest rounded-lg hover:bg-white/90 transition">
+                {vanguard.buildButton.label}
+              </CmsLink>
+            )}
           </motion.div>
         </div>
       </section>
@@ -217,13 +129,13 @@ export default function ParatrikePage() {
       <section className="py-24 px-6 bg-white">
         <div className="max-w-7xl mx-auto">
           <motion.div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">Key Innovations</h2>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">{vanguard.featuresTitle}</h2>
             <div className="w-12 h-1 bg-brand mx-auto" />
           </motion.div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {vanguard.features.map((feature, i) => {
-              const Icon = feature.icon
+              const Icon = trikeIcon(feature.icon)
               return (
                 <motion.div
                   key={i}
@@ -245,7 +157,8 @@ export default function ParatrikePage() {
       {/* Engine Compatibility */}
       <section className="py-24 px-6 bg-bg2">
         <div className="max-w-7xl mx-auto">
-          <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-16 text-center">Compatible Engines</h2>
+          <h2 className={`text-3xl sm:text-5xl font-black uppercase text-ink text-center ${vanguard.enginesSubtitle ? 'mb-4' : 'mb-16'}`}>{vanguard.enginesTitle}</h2>
+          {vanguard.enginesSubtitle && <p className="text-ink2 text-lg text-center mb-16">{vanguard.enginesSubtitle}</p>}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {vanguard.engines.map((engine, i) => (
               <div key={i} className="bg-white border border-borderline rounded-lg p-6 hover:shadow-lg transition">
@@ -268,7 +181,7 @@ export default function ParatrikePage() {
       {/* Specs Section */}
       <section id="specs" className="py-24 px-6 bg-white">
         <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-16 text-center">Technical Specifications</h2>
+          <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-16 text-center">{vanguard.specsTitle}</h2>
           <div className="bg-bg2 rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-2">
             {Object.entries(vanguard.specs).map(([key, value]) => (
               <div key={key} className="p-8 border-b border-borderline">
@@ -281,22 +194,27 @@ export default function ParatrikePage() {
       </section>
 
       {/* Built for Every Mission */}
-      <section className="py-24 px-6 bg-bg2">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">Built for Every Mission</h2>
-          <div className="w-12 h-1 bg-brand mx-auto mb-8" />
-          <p className="text-lg text-ink2 leading-relaxed">
-            Wing Concept engineers every trike to perform across the full spectrum of flight: tandem instruction, drop-back skydive support, cross-country expeditions, aerobatics, aerial advertising, commercial operations, and long-range touring — or anything else a pilot can imagine. Gravity and the sky are no longer the limit.
-          </p>
-        </div>
-      </section>
+      {(vanguard.missionTitle || vanguard.missionText) && (
+        <section className="py-24 px-6 bg-bg2">
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-3xl sm:text-5xl font-black uppercase text-ink mb-4">{vanguard.missionTitle}</h2>
+            <div className="w-12 h-1 bg-brand mx-auto mb-8" />
+            <p className="text-lg text-ink2 leading-relaxed">
+              {vanguard.missionText}
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* CTA Section */}
       <section className="relative z-10 py-20 px-6 bg-gradient-to-r from-brand to-brand/80 text-white text-center">
-        <h2 className="text-3xl sm:text-5xl font-black uppercase mb-6">Ready to Customize?</h2>
-        <Link href="/paratrike/vanguard/configuration" className="inline-block bg-white text-brand px-10 py-4 font-black uppercase tracking-widest rounded hover:shadow-lg transition">
-          Start Customizing
-        </Link>
+        <h2 className="text-3xl sm:text-5xl font-black uppercase mb-6">{vanguard.ctaTitle}</h2>
+        {vanguard.ctaText && <p className="text-xl text-white/90 mb-8 max-w-3xl mx-auto">{vanguard.ctaText}</p>}
+        {vanguard.ctaButton.label && (
+          <CmsLink href={vanguard.ctaButton.href} className="inline-block bg-white text-brand px-10 py-4 font-black uppercase tracking-widest rounded hover:shadow-lg transition">
+            {vanguard.ctaButton.label}
+          </CmsLink>
+        )}
       </section>
     </main>
   )

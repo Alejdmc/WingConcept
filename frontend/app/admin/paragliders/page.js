@@ -1,11 +1,11 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Pencil, Trash2, Eye, EyeOff } from 'lucide-react'
 import { api } from '@/lib/api'
 import ImageUploadField from '@/components/admin/ImageUploadField'
 import { parseListPrice } from '@/lib/loadPartsCatalog'
 import { loadAdminParaglidersCatalog } from '@/lib/loadParaglidersCatalog'
-import { reorderList, persistOrderChanges } from '@/lib/persistOrder'
+import { reorderList, applyReorder, persistOrderChanges } from '@/lib/persistOrder'
 import ReorderButtons from '@/components/admin/ReorderButtons'
 
 const DEFAULT_STOCK = 10
@@ -191,6 +191,14 @@ export default function AdminParaglidersPage() {
   const [editLoading, setEditLoading] = useState(false)
   const [reordering, setReordering] = useState(false)
   const [message, setMessage] = useState('')
+  const formRef = useRef(null)
+
+  // El formulario se abre arriba de la tabla: llevar la vista hasta él
+  useEffect(() => {
+    if ((editing || creating) && formRef.current) {
+      formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [editing, creating])
 
   const load = async () => {
     setLoading(true)
@@ -307,14 +315,13 @@ export default function AdminParaglidersPage() {
     const list = [...filtered]
     const target = direction === 'up' ? index - 1 : index + 1
     const reordered = reorderList(list, index, target, 'orden_display')
-    setItems((prev) => {
-      const map = new Map(reordered.map((p) => [p.id, p]))
-      return prev.map((p) => map.get(p.id) || p)
-    })
+    if (reordered === list) return
+    setItems((prev) => applyReorder(prev, reordered, { orderKey: 'orden_display' }))
     setReordering(true)
     setError('')
     try {
       await persistOrderChanges(reordered, filtered, {
+        orderKey: 'orden_display',
         getId: (item) => item.id,
         update: (id, data) => api.admin.actualizarProducto(id, data),
       })
@@ -384,6 +391,7 @@ export default function AdminParaglidersPage() {
         ))}
       </div>
 
+      <div ref={formRef} className="scroll-mt-40" />
       {creating && (
         <div className="mb-8">
           <h2 className="font-black text-lg mb-4">New catalog item</h2>

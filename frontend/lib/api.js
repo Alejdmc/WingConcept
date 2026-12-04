@@ -40,6 +40,7 @@ const PUBLIC_PATHS = new Set([
   '/contact',
   '/productos',
   '/cms',
+  '/usuarios/promociones/baja',
 ])
 
 const PROTECTED_PREFIXES = ['/checkout', '/orders', '/cuenta', '/admin']
@@ -404,6 +405,8 @@ export const api = {
     crearProducto: (data) => request('/admin/productos', { method: 'POST', body: JSON.stringify(data) }),
     actualizarProducto: (productoId, data) => request(`/admin/productos/${productoId}`, { method: 'PUT', body: JSON.stringify(data) }),
     eliminarProducto: (productoId) => request(`/admin/productos/${productoId}`, { method: 'DELETE' }),
+    borrarProductoDefinitivo: (productoId) =>
+      request(`/admin/productos/${productoId}?permanente=true`, { method: 'DELETE' }),
     crearVariante: (productoId, data) => request(`/admin/productos/${productoId}/variantes`, { method: 'POST', body: JSON.stringify(data) }),
     actualizarStock: (varianteId, data) => request(`/admin/variantes/${varianteId}/stock`, { method: 'PATCH', body: JSON.stringify(data) }),
     ordenes: (params = {}) => request(`/admin/ordenes${buildQuery(params)}`),
@@ -426,6 +429,8 @@ export const api = {
     eliminarContenido: (contenidoId, permanente = false) =>
       request(`/admin/contenidos/${contenidoId}${permanente ? '?permanente=true' : ''}`, { method: 'DELETE' }),
     usuarios: (params = {}) => request(`/admin/usuarios${buildQuery(params)}`),
+    clientes: (params = {}) => request(`/admin/clientes${buildQuery(params)}`),
+    enviarPromocion: (data) => request('/admin/clientes/promocion', { method: 'POST', body: JSON.stringify(data) }),
     actualizarUsuario: (usuarioId, data) => request(`/admin/usuarios/${usuarioId}`, { method: 'PUT', body: JSON.stringify(data) }),
     cambiarRolUsuario: (usuarioId, rol) => request(`/admin/usuarios/${usuarioId}/rol`, { method: 'PATCH', body: JSON.stringify({ rol }) }),
     crearInvitacion: (email) =>
@@ -509,6 +514,8 @@ export const api = {
       request(`/cms/configurador/${productoId}`, { skipAuth: true, skipProbe: true }),
   },
   usuarios: {
+    bajaPromociones: (token) =>
+      request('/usuarios/promociones/baja', { method: 'POST', body: JSON.stringify({ token }) }),
     perfil: () => request('/usuarios/me'),
     actualizarPerfil: (data) => request('/usuarios/me', { method: 'PUT', body: JSON.stringify(data) }),
     cambiarPassword: (data) => request('/usuarios/me/password', { method: 'PUT', body: JSON.stringify(data) }),

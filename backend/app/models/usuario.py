@@ -40,6 +40,10 @@ class Usuario(Base):
 
     activo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     email_verificado: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Correos de promociones: sí por defecto; el cliente se da de baja con el enlace del correo
+    acepta_promociones: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
 
     # Token para recuperación de contraseña / verificación de email
     reset_token: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)

@@ -13,6 +13,7 @@ export default function robots() {
         '/cuenta',
         '/orders/',
         '/verify-email',
+        '/unsubscribe',
         '/login',
         '/register',
       ],

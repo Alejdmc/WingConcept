@@ -40,12 +40,15 @@ from app.schemas.contenido import ContenidoCreate, ContenidoResponse, ContenidoU
 from app.schemas.cupon import CuponCreateAdmin, CuponResponse, PaginatedCupones
 from app.schemas.dealer import DealerCreate, DealerResponse, DealerUpdate
 from app.schemas.manual import ManualCreate, ManualResponse, ManualUpdate
+from app.schemas.promocion import PromocionRequest, PromocionResponse
 from app.services.orden_service import orden_service
 from app.services.producto_service import producto_service
 from app.services.contenido_service import contenido_service
 from app.services.cupon_service import cupon_service
 from app.services.dealer_service import dealer_service
 from app.services.manual_service import manual_service
+from app.services import promociones_service
+from app.utils.redis_client import check_rate_limit
 from app.services.invitation_service import invitation_service
 from app.services.email_service import email_service
 from app.services.stock_service import stock_service
@@ -214,6 +217,39 @@ async def cambiar_rol_usuario(
     return UsuarioResponse.model_validate(usuario)
 
 
+# ── Clientes y correos de promociones ─────────────────────────────────────────
+
+@router.get("/clientes")
+async def listar_clientes_admin(
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(50, ge=1, le=200),
+    buscar: Optional[str] = Query(None, max_length=100),
+    suscritos: Optional[bool] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    _admin=Depends(get_current_admin),
+):
+    """Clientes registrados (rol client, activos) con su estado de suscripción a promociones."""
+    return await promociones_service.listar_clientes(db, pagina, por_pagina, buscar, suscritos)
+
+
+@router.post("/clientes/promocion", response_model=PromocionResponse)
+async def enviar_promocion_admin(
+    data: PromocionRequest,
+    db: AsyncSession = Depends(get_db),
+    admin=Depends(get_current_admin),
+):
+    """Envía un correo de promoción a todos los suscritos, a los seleccionados o de prueba al admin."""
+    from app.core.exceptions import ValidacionError
+
+    if data.destinatarios != "prueba":
+        permitido, _ = await check_rate_limit(str(admin.id), limit=10, window_seconds=3600, prefix="promo")
+        if not permitido:
+            raise ValidacionError("Too many campaigns in the last hour. Try again later.")
+    resultado = await promociones_service.enviar_promocion(db, admin, data)
+    logger.info(f"Admin {admin.id} envió promoción '{data.asunto}' ({data.destinatarios}): {resultado}")
+    return resultado
+
+
 # ── Invitaciones admin ────────────────────────────────────────────────────────
 
 @router.post("/invitaciones", response_model=InvitacionResponse, status_code=status.HTTP_201_CREATED)
@@ -309,11 +345,15 @@ async def actualizar_producto_admin(
 @router.delete("/productos/{producto_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def eliminar_producto_admin(
     producto_id: uuid.UUID,
+    permanente: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     _admin=Depends(get_current_admin),
 ):
-    """Desactiva un producto (soft delete). Alias para el panel admin."""
-    await producto_service.eliminar(db, producto_id)
+    """Desactiva un producto (soft delete) o, con ?permanente=true, lo borra si nunca se vendió."""
+    if permanente:
+        await producto_service.eliminar_permanente(db, producto_id)
+    else:
+        await producto_service.eliminar(db, producto_id)
 
 
 @router.post(
