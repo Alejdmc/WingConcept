@@ -6,7 +6,7 @@ import SafeImage from '@/components/ui/SafeImage'
 import { NOMADIC_GALLERY } from '@/lib/nomadicContent'
 import { VANGUARD_GALLERY, VANGUARD_GALLERY_ORDERED, VANGUARD_HERO_IMAGE } from '@/lib/vanguardContent'
 
-/** preset forces on-disk gallery — ignores CMS duplicates / broken Supabase URLs. */
+/** Las fotos que llegan en `images` (las del admin) mandan; `preset` solo elige las de respaldo si no hay ninguna. */
 export default function Gallery({
   images = VANGUARD_GALLERY,
   preset,
@@ -17,9 +17,11 @@ export default function Gallery({
   const [openIndex, setOpenIndex] = useState(null)
 
   const galleryImages = useMemo(() => {
+    const valid = (images || []).filter((img) => img && typeof img.src === 'string' && img.src.trim())
+    if (valid.length) return valid
     if (preset === 'vanguard') return VANGUARD_GALLERY_ORDERED
     if (preset === 'nomadic') return NOMADIC_GALLERY
-    return images?.length ? images : VANGUARD_GALLERY
+    return VANGUARD_GALLERY
   }, [images, preset])
 
   return (
